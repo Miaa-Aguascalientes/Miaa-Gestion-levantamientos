@@ -40,7 +40,7 @@ transformer_to_utm = Transformer.from_crs(
     "EPSG:4326", "EPSG:32613", always_xy=True
 )
 
-COLUMNAS_FECHA = ["fechaRegistro", "fechaModificacion", "_Ultima_actualizacion"]
+COLUMNAS_FECHA = ["fechaRegis", "fechaModif", "_Ultima_ac"]
 
 
 def parsear_fecha_segura(val_fecha):
@@ -512,11 +512,10 @@ st.markdown(
 )
 
 COLUMNAS_LEV = """
-    fid, "medidorId", serie, toma, domicilio, colonia, latitud, longitud, "precisionGps", 
-    "ajusteManual", observaciones, "usuarioNombre", "fechaRegistro", "fechaModificacion", 
-    activo, "Predio_Viv", "Latitud", "Longitud", "_Ultima_actualizacion",
-    ST_X(geom) as coord_x, ST_Y(geom) as coord_y,
-    ST_X(geom_ant) as coord_ant_x, ST_Y(geom_ant) as coord_ant_y
+    id, fid, "medidorId", serie, toma, domicilio, colonia, latitud, longitud, "precisionG", 
+    "ajusteManu", observacio, "usuarioNom", "fechaRegis", "fechaModif", 
+    activo, "Predio_Viv", "Latitud_1", "Longitud_1", "_Ultima_ac",
+    ST_X(geom) as coord_x, ST_Y(geom) as coord_y
 """
 
 # 06 SECCION ------------------------------------------------------------ BARRA LATERAL IZQUIERDA (SIDEBAR) --------------------------------------------------------------------------------------------------------
@@ -680,12 +679,8 @@ if st.session_state.active_tab == "⚙️ Editar":
       default_x = float(row["coord_x"]) if pd.notna(row["coord_x"]) else 0.0
       default_y = float(row["coord_y"]) if pd.notna(row["coord_y"]) else 0.0
 
-      default_ant_x = (
-          float(row["coord_ant_x"]) if pd.notna(row["coord_ant_x"]) else 0.0
-      )
-      default_ant_y = (
-          float(row["coord_ant_y"]) if pd.notna(row["coord_ant_y"]) else 0.0
-      )
+      default_ant_x = 0.0
+      default_ant_y = 0.0
 
       x_key = f"coord_x_input_{row['fid']}"
       y_key = f"coord_y_input_{row['fid']}"
@@ -702,7 +697,7 @@ if st.session_state.active_tab == "⚙️ Editar":
       if ant_y_key not in st.session_state:
         st.session_state[ant_y_key] = default_ant_y
       if ajust_key not in st.session_state:
-        st.session_state[ajust_key] = bool(row["ajusteManual"])
+        st.session_state[ajust_key] = bool(row["ajusteManu"])
 
       map_key = f"map_edit_preview_{row['fid']}"
       if (
@@ -747,7 +742,7 @@ if st.session_state.active_tab == "⚙️ Editar":
           )
           st.number_input(
               "Precisión GPS",
-              value=float(row["precisionGps"] or 0.0),
+              value=float(row["precisionG"] or 0.0),
               key=f"prec_{row['fid']}",
           )
           st.number_input(
@@ -826,7 +821,7 @@ if st.session_state.active_tab == "⚙️ Editar":
 
         st.text_area(
             "Observaciones",
-            value=str(row["observaciones"] or ""),
+            value=str(row["observacio"] or ""),
             key=f"obs_{row['fid']}",
         )
 
@@ -948,31 +943,19 @@ if (
 
         nuevo_x = float(st.session_state.get(x_key, default_x))
         nuevo_y = float(st.session_state.get(y_key, default_y))
-        nuevo_ant_x = float(st.session_state.get(ant_x_key, 0.0))
-        nuevo_ant_y = float(st.session_state.get(ant_y_key, 0.0))
-
-        hubo_cambio_coord = (nuevo_x != default_x) or (nuevo_y != default_y)
 
         sql_update = """
                       UPDATE "Medidores"."Levantamiento" 
                       SET "medidorId" = :medidorId, serie = :serie, toma = :toma, 
                           domicilio = :domicilio, colonia = :colonia, latitud = :latitud, 
-                          longitud = :longitud, "precisionGps" = :precisionGps, 
-                          "ajusteManual" = :ajusteManual, observaciones = :observaciones, 
+                          longitud = :longitud, "precisionG" = :precisionG, 
+                          "ajusteManu" = :ajusteManu, observacio = :observacio, 
                           activo = :activo, "Predio_Viv" = :Predio_Viv, 
-                          "Latitud" = :Latitud, "Longitud" = :Longitud, 
-                          "fechaModificacion" = :fechaModificacion, 
-                          {geom_ant_sql}
+                          "Latitud_1" = :Latitud_1, "Longitud_1" = :Longitud_1, 
+                          "fechaModif" = :fechaModif, 
                           geom = ST_SetSRID(ST_MakePoint(:coord_x, :coord_y), 32613)
                       WHERE fid = :fid
-                  """.format(
-            geom_ant_sql=(
-                "geom_ant = ST_SetSRID(ST_MakePoint(:coord_ant_x,"
-                " :coord_ant_y), 32613),"
-                if hubo_cambio_coord
-                else ""
-            )
-        )
+                  """
 
         params_sql = {
             "fid": e_fid,
@@ -1006,16 +989,16 @@ if (
                     f"lon_{e_fid}", float(row_first["longitud"] or -102.2916)
                 )
             ),
-            "precisionGps": float(
+            "precisionG": float(
                 st.session_state.get(
-                    f"prec_{e_fid}", float(row_first["precisionGps"] or 0.0)
+                    f"prec_{e_fid}", float(row_first["precisionG"] or 0.0)
                 )
             ),
-            "ajusteManual": bool(
-                st.session_state.get(ajust_key, bool(row_first["ajusteManual"]))
+            "ajusteManu": bool(
+                st.session_state.get(ajust_key, bool(row_first["ajusteManu"]))
             ),
-            "observaciones": st.session_state.get(
-                f"obs_{e_fid}", str(row_first["observaciones"] or "")
+            "observacio": st.session_state.get(
+                f"obs_{e_fid}", str(row_first["observacio"] or "")
             )
             or None,
             "activo": bool(
@@ -1025,23 +1008,20 @@ if (
                 f"pviv_{e_fid}", str(row_first["Predio_Viv"] or "")
             )
             or None,
-            "Latitud": float(
+            "Latitud_1": float(
                 st.session_state.get(
                     f"lat_{e_fid}", float(row_first["latitud"] or 21.8853)
                 )
             ),
-            "Longitud": float(
+            "Longitud_1": float(
                 st.session_state.get(
                     f"lon_{e_fid}", float(row_first["longitud"] or -102.2916)
                 )
             ),
-            "fechaModificacion": fecha_mod_str,
+            "fechaModif": fecha_mod_str,
             "coord_x": nuevo_x,
             "coord_y": nuevo_y,
         }
-        if hubo_cambio_coord:
-          params_sql["coord_ant_x"] = nuevo_ant_x
-          params_sql["coord_ant_y"] = nuevo_ant_y
 
         ejecutar_sql(sql_update, params_sql)
 
@@ -1115,7 +1095,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
   )
 
   df_dash, err_dash = obtener_datos(
-      'SELECT fid, "fechaRegistro", "ajusteManual" FROM "Medidores"."Levantamiento"'
+      'SELECT fid, "fechaRegis", "ajusteManu" FROM "Medidores"."Levantamiento"'
   )
 
   if err_dash:
@@ -1123,7 +1103,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
 
   total_reg = len(df_dash) if not err_dash and not df_dash.empty else 0
   ajuste_manual_count = (
-      len(df_dash[df_dash["ajusteManual"] == True])
+      len(df_dash[df_dash["ajusteManu"].astype(bool) == True])
       if not err_dash and not df_dash.empty
       else 0
   )
@@ -1182,7 +1162,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
 
   if not err_dash and not df_dash.empty:
     df_dash["fecha_dt"] = pd.to_datetime(
-        df_dash["fechaRegistro"], errors="coerce"
+        df_dash["fechaRegis"], dayfirst=True, errors="coerce"
     )
 
     if st.session_state.tipo_vista_grafico == "Diaria":
@@ -1229,11 +1209,11 @@ if st.session_state.active_tab == "📊 Dashboard General":
 
   # Consultamos los puntos necesarios ordenando los de ajuste manual al inicio
   df_map_3d, err_map_3d = obtener_datos("""
-        SELECT fid, "medidorId", COALESCE("ajusteManual", FALSE) as "ajusteManual", 
+        SELECT fid, "medidorId", COALESCE("ajusteManu", 0) as "ajusteManu", 
                ST_X(geom) as lon, ST_Y(geom) as lat 
         FROM "Medidores"."Levantamiento" 
         WHERE geom IS NOT NULL 
-        ORDER BY "ajusteManual" DESC, fid ASC
+        ORDER BY "ajusteManu" DESC, fid ASC
         LIMIT 70000
     """)
 
@@ -1243,12 +1223,14 @@ if st.session_state.active_tab == "📊 Dashboard General":
       if pd.notna(r["lon"]) and pd.notna(r["lat"]):
         lon_wgs, lat_wgs = transformer_to_latlon.transform(r["lon"], r["lat"])
 
-        # Validar de forma segura si el campo es True
-        es_ajuste = str(r.get("ajusteManual")).strip().lower() in [
-            "true",
-            "1",
-            "t",
-        ]
+        # Validar de forma segura si el campo es True o distinto de cero
+        val_ajuste = r.get("ajusteManu")
+        if pd.isna(val_ajuste):
+          es_ajuste = False
+        elif isinstance(val_ajuste, (bool, int, float)):
+          es_ajuste = bool(val_ajuste)
+        else:
+          es_ajuste = str(val_ajuste).strip().lower() in ["true", "1", "t"]
 
         # Naranja neón [255, 140, 0] para Ajuste Manual, Cian [0, 229, 255] para normales
         color_punto = (
@@ -1307,7 +1289,7 @@ if st.session_state.active_tab == "🛠️ Ajustes Manuales":
   query_manuales = f"""
         SELECT {COLUMNAS_LEV} 
         FROM "Medidores"."Levantamiento" 
-        WHERE "ajusteManual" = TRUE 
+        WHERE COALESCE(CAST("ajusteManu" AS TEXT), '') IN ('true', 't', '1', 'TRUE')
         ORDER BY fid
     """
   df_manuales, err_man = obtener_datos(query_manuales)
@@ -1330,9 +1312,7 @@ if st.session_state.active_tab == "🛠️ Ajustes Manuales":
         "colonia",
         "coord_x",
         "coord_y",
-        "coord_ant_x",
-        "coord_ant_y",
-        "fechaModificacion",
+        "fechaModif",
     ]].copy()
 
     df_mostrar = formatear_columnas_fecha(df_mostrar)
@@ -1435,7 +1415,7 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
         "toma",
         "domicilio",
         "colonia",
-        "fechaRegistro",
+        "fechaRegis",
         "activo",
     ]].copy()
 
