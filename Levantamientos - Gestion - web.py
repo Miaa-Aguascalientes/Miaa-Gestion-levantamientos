@@ -42,6 +42,7 @@ transformer_to_utm = Transformer.from_crs(
 
 COLUMNAS_FECHA = ["fechaRegistro", "fechaModificacion", "_Ultima_actualizacion"]
 
+
 def parsear_fecha_segura(val_fecha):
   if (
       pd.isna(val_fecha)
@@ -60,6 +61,7 @@ def parsear_fecha_segura(val_fecha):
     return dt.date()
   except Exception:
     return datetime.date.today()
+
 
 def formatear_fecha_str(val_fecha):
   if (
@@ -81,6 +83,7 @@ def formatear_fecha_str(val_fecha):
   except Exception:
     return str(val_fecha)
 
+
 def formatear_columnas_fecha(df):
   if df is None or df.empty:
     return df
@@ -90,7 +93,9 @@ def formatear_columnas_fecha(df):
       df_copia[col] = df_copia[col].apply(formatear_fecha_str)
   return df_copia
 
-# 02 SECCION -------------------------------------------------------------------------- CONEXIÓN A BASE DE DATOS POSTGRESQL (Esquema Usuarios, Tabla levantamientos) --------------------------------------------------------------------------------------
+
+# 02 SECCION -------------------------------------------------------------------------- CONEXIÓN A BASE DE DATOS POSTGRESQL (Esquema Medidores, Tabla levantamientos) --------------------------------------------------------------------------------------
+
 
 def crear_nuevo_engine():
   pg = st.secrets["postgres"]
@@ -103,8 +108,10 @@ def crear_nuevo_engine():
       connect_args={"connect_timeout": 60},
   )
 
+
 if "db_engine" not in st.session_state:
   st.session_state.db_engine = crear_nuevo_engine()
+
 
 def obtener_datos(query, params=None):
   for intento in range(2):
@@ -132,6 +139,7 @@ def obtener_datos(query, params=None):
           return pd.DataFrame(), str(e2)
   return pd.DataFrame(), "Error de conexión persistente."
 
+
 def ejecutar_sql(query, params=None):
   with st.session_state.db_engine.connect() as conn:
     with conn.begin():
@@ -139,6 +147,7 @@ def ejecutar_sql(query, params=None):
           text(query) if isinstance(query, str) else query, params or {}
       )
   return True
+
 
 # 03 SECCION ------------------------------------------------------------------- CONEXIÓN A MYSQL (USUARIOS / LOGIN) --------------------------------------------------------------------------------------------------
 def crear_engine_mysql():
@@ -152,8 +161,10 @@ def crear_engine_mysql():
       connect_args={"connect_timeout": 60},
   )
 
+
 if "db_mysql_engine" not in st.session_state:
   st.session_state.db_mysql_engine = crear_engine_mysql()
+
 
 def obtener_datos_mysql(query, params=None):
   for intento in range(2):
@@ -181,6 +192,7 @@ def obtener_datos_mysql(query, params=None):
           return pd.DataFrame(), str(e2)
   return pd.DataFrame(), "Error de conexión persistente a MySQL."
 
+
 def agregar_capas_base_mapa(m):
   folium.TileLayer(
       tiles="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
@@ -191,6 +203,7 @@ def agregar_capas_base_mapa(m):
       control=True,
       checked=True,
   ).add_to(m)
+
 
 # 04 SECCION ------------------------------------------------------------- ESTILOS CSS CON BARRA LATERAL FIJA Y LOGOTIPO MÁS ARRIBA --------------------------------------------------------------------------------
 st.write(
@@ -445,7 +458,7 @@ if not st.session_state.autenticado:
     with st.form("login_form"):
       usuario_input = st.text_input("Usuario")
       password_input = st.text_input("Contraseña", type="password")
-      
+
       st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
       submit_login = st.form_submit_button(
           "Iniciar Sesión", use_container_width=True
@@ -528,7 +541,12 @@ with st.sidebar:
       unsafe_allow_html=True,
   )
 
-  opciones_menu = ["📊 Dashboard General", "⚙️ Editar", "🛠️ Ajustes Manuales", "⚠️ Series Duplicadas"]
+  opciones_menu = [
+      "📊 Dashboard General",
+      "⚙️ Editar",
+      "🛠️ Ajustes Manuales",
+      "⚠️ Series Duplicadas",
+  ]
 
   if (
       "active_tab" not in st.session_state
@@ -572,7 +590,9 @@ with st.sidebar:
     )
 
     total_predios = len(df_sidebar_levantamientos)
-    activos_count = len(df_sidebar_levantamientos[df_sidebar_levantamientos["activo"] == True])
+    activos_count = len(
+        df_sidebar_levantamientos[df_sidebar_levantamientos["activo"] == True]
+    )
     inactivos_count = total_predios - activos_count
 
     st.markdown(
@@ -617,12 +637,12 @@ if st.session_state.active_tab == "⚙️ Editar":
         """
     df_lev, error_db = obtener_datos(query_edit, {"filtro": filtro_ed})
   else:
-    query = (
-        f'SELECT {COLUMNAS_LEV} FROM "Medidores"."levantamientos" ORDER BY fid LIMIT 1'
-    )
+    query = f'SELECT {COLUMNAS_LEV} FROM "Medidores"."levantamientos" ORDER BY fid LIMIT 1'
     df_lev, error_db = obtener_datos(query)
 
-  col_search, col_info, col_msg = st.columns([2.5, 1.5, 2], vertical_alignment="center")
+  col_search, col_info, col_msg = st.columns(
+      [2.5, 1.5, 2], vertical_alignment="center"
+  )
 
   with col_search:
     st.text_input(
@@ -861,7 +881,11 @@ if st.session_state.active_tab == "⚙️ Editar":
     st.info("No se encontró ningún registro para editar.")
 
 # Renderizar botones de acción en la barra lateral si estamos en la pestaña Editar
-if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_first is not None:
+if (
+    st.session_state.active_tab == "⚙️ Editar"
+    and not df_lev.empty
+    and row_first is not None
+):
   with st.sidebar:
     st.markdown(
         "<hr style='border: 0.5px solid rgba(0,229,255,0.2); margin: 15px 0;'>",
@@ -873,7 +897,11 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
         unsafe_allow_html=True,
     )
 
-    if st.button("🔄 Restablecer Originales", key="btn_reset_sidebar", use_container_width=True):
+    if st.button(
+        "🔄 Restablecer Originales",
+        key="btn_reset_sidebar",
+        use_container_width=True,
+    ):
       e_fid = int(row_first["fid"])
       x_key = f"coord_x_input_{e_fid}"
       y_key = f"coord_y_input_{e_fid}"
@@ -890,11 +918,21 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
       t.sleep(0.8)
       st.rerun()
 
-    if st.button("💾 Actualizar Registro", key="btn_act_sidebar", use_container_width=True):
+    if st.button(
+        "💾 Actualizar Registro", key="btn_act_sidebar", use_container_width=True
+    ):
       try:
         e_fid = int(row_first["fid"])
-        default_x = float(row_first["coord_x"]) if pd.notna(row_first["coord_x"]) else 0.0
-        default_y = float(row_first["coord_y"]) if pd.notna(row_first["coord_y"]) else 0.0
+        default_x = (
+            float(row_first["coord_x"])
+            if pd.notna(row_first["coord_x"])
+            else 0.0
+        )
+        default_y = (
+            float(row_first["coord_y"])
+            if pd.notna(row_first["coord_y"])
+            else 0.0
+        )
 
         x_key = f"coord_x_input_{e_fid}"
         y_key = f"coord_y_input_{e_fid}"
@@ -902,15 +940,17 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
         ant_y_key = f"coord_ant_y_input_{e_fid}"
         ajust_key = f"ajust_{e_fid}"
 
-        fecha_mod_str = datetime.datetime.now(zona_mx).strftime("%Y-%m-%d %H:%M:%S")
-        
+        fecha_mod_str = datetime.datetime.now(zona_mx).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
         nuevo_x = float(st.session_state.get(x_key, default_x))
         nuevo_y = float(st.session_state.get(y_key, default_y))
         nuevo_ant_x = float(st.session_state.get(ant_x_key, 0.0))
         nuevo_ant_y = float(st.session_state.get(ant_y_key, 0.0))
-        
+
         hubo_cambio_coord = (nuevo_x != default_x) or (nuevo_y != default_y)
-        
+
         sql_update = """
                       UPDATE "Medidores"."levantamientos" 
                       SET "medidorId" = :medidorId, serie = :serie, toma = :toma, 
@@ -924,25 +964,75 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
                           geom = ST_SetSRID(ST_MakePoint(:coord_x, :coord_y), 32613)
                       WHERE fid = :fid
                   """.format(
-                      geom_ant_sql='geom_ant = ST_SetSRID(ST_MakePoint(:coord_ant_x, :coord_ant_y), 32613),' if hubo_cambio_coord else ''
-                  )
+            geom_ant_sql=(
+                "geom_ant = ST_SetSRID(ST_MakePoint(:coord_ant_x,"
+                " :coord_ant_y), 32613),"
+                if hubo_cambio_coord
+                else ""
+            )
+        )
 
         params_sql = {
             "fid": e_fid,
-            "medidorId": st.session_state.get(f"medid_{e_fid}", str(row_first["medidorId"] or "")).strip(),
-            "serie": st.session_state.get(f"ser_{e_fid}", str(row_first["serie"] or "")) or None,
-            "toma": int(st.session_state.get(f"tom_{e_fid}", int(row_first["toma"] or 0))),
-            "domicilio": st.session_state.get(f"dom_{e_fid}", str(row_first["domicilio"] or "")) or None,
-            "colonia": st.session_state.get(f"col_{e_fid}", str(row_first["colonia"] or "")) or None,
-            "latitud": float(st.session_state.get(f"lat_{e_fid}", float(row_first["latitud"] or 21.8853))),
-            "longitud": float(st.session_state.get(f"lon_{e_fid}", float(row_first["longitud"] or -102.2916))),
-            "precisionGps": float(st.session_state.get(f"prec_{e_fid}", float(row_first["precisionGps"] or 0.0))),
-            "ajusteManual": bool(st.session_state.get(ajust_key, bool(row_first["ajusteManual"]))),
-            "observaciones": st.session_state.get(f"obs_{e_fid}", str(row_first["observaciones"] or "")) or None,
-            "activo": bool(st.session_state.get(f"act_{e_fid}", bool(row_first["activo"]))),
-            "Predio_Viv": st.session_state.get(f"pviv_{e_fid}", str(row_first["Predio_Viv"] or "")) or None,
-            "Latitud": float(st.session_state.get(f"lat_{e_fid}", float(row_first["latitud"] or 21.8853))),
-            "Longitud": float(st.session_state.get(f"lon_{e_fid}", float(row_first["longitud"] or -102.2916))),
+            "medidorId": st.session_state.get(
+                f"medid_{e_fid}", str(row_first["medidorId"] or "")
+            ).strip(),
+            "serie": st.session_state.get(
+                f"ser_{e_fid}", str(row_first["serie"] or "")
+            )
+            or None,
+            "toma": int(
+                st.session_state.get(
+                    f"tom_{e_fid}", int(row_first["toma"] or 0)
+                )
+            ),
+            "domicilio": st.session_state.get(
+                f"dom_{e_fid}", str(row_first["domicilio"] or "")
+            )
+            or None,
+            "colonia": st.session_state.get(
+                f"col_{e_fid}", str(row_first["colonia"] or "")
+            )
+            or None,
+            "latitud": float(
+                st.session_state.get(
+                    f"lat_{e_fid}", float(row_first["latitud"] or 21.8853)
+                )
+            ),
+            "longitud": float(
+                st.session_state.get(
+                    f"lon_{e_fid}", float(row_first["longitud"] or -102.2916)
+                )
+            ),
+            "precisionGps": float(
+                st.session_state.get(
+                    f"prec_{e_fid}", float(row_first["precisionGps"] or 0.0)
+                )
+            ),
+            "ajusteManual": bool(
+                st.session_state.get(ajust_key, bool(row_first["ajusteManual"]))
+            ),
+            "observaciones": st.session_state.get(
+                f"obs_{e_fid}", str(row_first["observaciones"] or "")
+            )
+            or None,
+            "activo": bool(
+                st.session_state.get(f"act_{e_fid}", bool(row_first["activo"]))
+            ),
+            "Predio_Viv": st.session_state.get(
+                f"pviv_{e_fid}", str(row_first["Predio_Viv"] or "")
+            )
+            or None,
+            "Latitud": float(
+                st.session_state.get(
+                    f"lat_{e_fid}", float(row_first["latitud"] or 21.8853)
+                )
+            ),
+            "Longitud": float(
+                st.session_state.get(
+                    f"lon_{e_fid}", float(row_first["longitud"] or -102.2916)
+                )
+            ),
             "fechaModificacion": fecha_mod_str,
             "coord_x": nuevo_x,
             "coord_y": nuevo_y,
@@ -953,7 +1043,14 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
 
         ejecutar_sql(sql_update, params_sql)
 
-        for k in [x_key, y_key, ant_x_key, ant_y_key, ajust_key, f"map_edit_preview_{e_fid}"]:
+        for k in [
+            x_key,
+            y_key,
+            ant_x_key,
+            ant_y_key,
+            ajust_key,
+            f"map_edit_preview_{e_fid}",
+        ]:
           if k in st.session_state:
             del st.session_state[k]
 
@@ -969,13 +1066,18 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
             f"<p style='color: #ff4d4d; font-size: 0.8rem; font-weight: bold; margin-top: 8px;'>Escribe 'delete' para confirmar:</p>",
             unsafe_allow_html=True,
         )
-        confirm_text = st.text_input("Confirmación", key=f"input_del_sidebar_{row_first['fid']}")
+        confirm_text = st.text_input(
+            "Confirmación", key=f"input_del_sidebar_{row_first['fid']}"
+        )
         c_y, c_n = st.columns(2)
         with c_y:
           if st.button("Sí, borrar", key="btn_yes_del", use_container_width=True):
             if confirm_text.strip() == "delete":
               try:
-                ejecutar_sql('DELETE FROM "Medidores"."levantamientos" WHERE fid = :fid', {"fid": int(row_first["fid"])})
+                ejecutar_sql(
+                    'DELETE FROM "Medidores"."levantamientos" WHERE fid = :fid',
+                    {"fid": int(row_first["fid"])},
+                )
                 st.session_state.registro_to_delete = None
                 st.success("Registro eliminado.")
                 t.sleep(1)
@@ -985,11 +1087,15 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
             else:
               st.error("Escribe 'delete'.")
         with c_n:
-          if st.button("Cancelar", key="btn_cancel_del", use_container_width=True):
+          if st.button(
+              "Cancelar", key="btn_cancel_del", use_container_width=True
+          ):
             st.session_state.registro_to_delete = None
             st.rerun()
       else:
-        if st.button("🗑️ Eliminar Registro", key="btn_del_sidebar", use_container_width=True):
+        if st.button(
+            "🗑️ Eliminar Registro", key="btn_del_sidebar", use_container_width=True
+        ):
           st.session_state.registro_to_delete = row_first["fid"]
           st.rerun()
 
@@ -1073,7 +1179,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
     df_dash["fecha_dt"] = pd.to_datetime(
         df_dash["fechaRegistro"], errors="coerce"
     )
-    
+
     if st.session_state.tipo_vista_grafico == "Diaria":
       df_dias = (
           df_dash.groupby(df_dash["fecha_dt"].dt.date)
@@ -1081,9 +1187,11 @@ if st.session_state.active_tab == "📊 Dashboard General":
           .reset_index(name="count")
       )
       df_dias = df_dias.dropna().sort_values("fecha_dt")
-      df_dias["fecha_str"] = pd.to_datetime(df_dias["fecha_dt"]).dt.strftime(
-          "%d-%b"
-      ).str.lower()
+      df_dias["fecha_str"] = (
+          pd.to_datetime(df_dias["fecha_dt"])
+          .dt.strftime("%d-%b")
+          .str.lower()
+      )
 
       chart_data = pd.DataFrame(
           {"Instalaciones": df_dias["count"].values},
@@ -1108,7 +1216,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
 
   st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
- # Mapa de Ubicación de Medidores (Optimizado para 60k+ puntos)
+  # Mapa de Ubicación de Medidores (Optimizado para 60k+ puntos)
   st.markdown(
       "<h4 style='color: #00E5FF; font-size: 1.05rem; font-weight: 700; margin-bottom: 5px;'>Mapa de Ubicación de Medidores</h4>",
       unsafe_allow_html=True,
@@ -1129,13 +1237,19 @@ if st.session_state.active_tab == "📊 Dashboard General":
     for _, r in df_map_3d.iterrows():
       if pd.notna(r["lon"]) and pd.notna(r["lat"]):
         lon_wgs, lat_wgs = transformer_to_latlon.transform(r["lon"], r["lat"])
-        
+
         # Validar de forma segura si el campo es True
-        es_ajuste = str(r.get("ajusteManual")).strip().lower() in ["true", "1", "t"]
-        
+        es_ajuste = str(r.get("ajusteManual")).strip().lower() in [
+            "true",
+            "1",
+            "t",
+        ]
+
         # Naranja neón [255, 140, 0] para Ajuste Manual, Cian [0, 229, 255] para normales
-        color_punto = [255, 140, 0, 220] if es_ajuste else [0, 229, 255, 140]
-        
+        color_punto = (
+            [255, 140, 0, 220] if es_ajuste else [0, 229, 255, 140]
+        )
+
         puntos_3d.append({
             "position": [lon_wgs, lat_wgs],
             "color": color_punto,
@@ -1198,13 +1312,24 @@ if st.session_state.active_tab == "🛠️ Ajustes Manuales":
   elif df_manuales.empty:
     st.info("No se encontró ningún registro con ajuste manual activo.")
   else:
-    st.success(f"Se encontraron {len(df_manuales)} registros con ajuste manual.")
-    
+    st.success(
+        f"Se encontraron {len(df_manuales)} registros con ajuste manual."
+    )
+
     df_mostrar = df_manuales[[
-        "fid", "medidorId", "serie", "toma", "domicilio", "colonia", 
-        "coord_x", "coord_y", "coord_ant_x", "coord_ant_y", "fechaModificacion"
+        "fid",
+        "medidorId",
+        "serie",
+        "toma",
+        "domicilio",
+        "colonia",
+        "coord_x",
+        "coord_y",
+        "coord_ant_x",
+        "coord_ant_y",
+        "fechaModificacion",
     ]].copy()
-    
+
     df_mostrar = formatear_columnas_fecha(df_mostrar)
     st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
 
@@ -1239,16 +1364,24 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
   if err_dup:
     st.error(f"Error al consultar duplicados: {err_dup}")
   elif df_dups.empty:
-    st.success("¡Excelente! No hay números de serie duplicados en la base de datos.")
+    st.success(
+        "¡Excelente! No hay números de serie duplicados en la base de datos."
+    )
   else:
     total_duplicados = len(df_dups)
     series_unicas = df_dups["serie"].nunique()
-    
-    st.warning(f"Se encontraron **{total_duplicados} registros** distribuidos en **{series_unicas} números de serie** repetidos.")
+
+    st.warning(
+        f"Se encontraron **{total_duplicados} registros** distribuidos en"
+        f" **{series_unicas} números de serie** repetidos."
+    )
 
     col_btn_limpiar, col_info_limp = st.columns([1.5, 3])
     with col_btn_limpiar:
-      if st.button("🧹 Eliminar Duplicados (Conservar el menor FID)", use_container_width=True):
+      if st.button(
+          "🧹 Eliminar Duplicados (Conservar el menor FID)",
+          use_container_width=True,
+      ):
         try:
           sql_delete_dups = """
                         DELETE FROM "Medidores"."levantamientos" 
@@ -1266,7 +1399,10 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
                         )
                     """
           ejecutar_sql(sql_delete_dups)
-          st.success("¡Duplicados eliminados correctamente! Se ha conservado únicamente el registro original (menor FID) por cada serie.")
+          st.success(
+              "¡Duplicados eliminados correctamente! Se ha conservado"
+              " únicamente el registro original (menor FID) por cada serie."
+          )
           t.sleep(1.5)
           st.rerun()
         except Exception as e_del_dup:
@@ -1281,13 +1417,23 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
       )
 
     st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown("<h4 style='color: #00E5FF; font-size: 1.1rem;'>Detalle de Registros Duplicados:</h4>", unsafe_allow_html=True)
-    
+    st.markdown(
+        "<h4 style='color: #00E5FF; font-size: 1.1rem;'>Detalle de Registros"
+        " Duplicados:</h4>",
+        unsafe_allow_html=True,
+    )
+
     df_mostrar_dup = df_dups[[
-        "fid", "medidorId", "serie", "toma", "domicilio", "colonia", 
-        "fechaRegistro", "activo"
+        "fid",
+        "medidorId",
+        "serie",
+        "toma",
+        "domicilio",
+        "colonia",
+        "fechaRegistro",
+        "activo",
     ]].copy()
-    
+
     df_mostrar_dup = formatear_columnas_fecha(df_mostrar_dup)
     st.dataframe(df_mostrar_dup, use_container_width=True, hide_index=True)
 
