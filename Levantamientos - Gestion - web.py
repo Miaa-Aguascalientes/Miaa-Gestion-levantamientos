@@ -557,7 +557,7 @@ with st.sidebar:
         st.rerun()
 
   df_sidebar_levantamientos, _ = obtener_datos(
-      'SELECT fid, "medidorId", serie, domicilio, colonia, activo FROM "Usuarios"."levantamientos"'
+      'SELECT fid, "medidorId", serie, domicilio, colonia, activo FROM "Medidores"."levantamientos"'
   )
 
   if not df_sidebar_levantamientos.empty:
@@ -606,7 +606,7 @@ if st.session_state.active_tab == "⚙️ Editar":
     filtro_ed = f"%{busqueda_edit.strip()}%"
     query_edit = f"""
             SELECT {COLUMNAS_LEV} 
-            FROM "Usuarios"."levantamientos" 
+            FROM "Medidores"."levantamientos" 
             WHERE "medidorId" ILIKE :filtro 
                OR serie ILIKE :filtro 
                OR CAST(toma AS TEXT) ILIKE :filtro
@@ -618,7 +618,7 @@ if st.session_state.active_tab == "⚙️ Editar":
     df_lev, error_db = obtener_datos(query_edit, {"filtro": filtro_ed})
   else:
     query = (
-        f'SELECT {COLUMNAS_LEV} FROM "Usuarios"."levantamientos" ORDER BY fid LIMIT 1'
+        f'SELECT {COLUMNAS_LEV} FROM "Medidores"."levantamientos" ORDER BY fid LIMIT 1'
     )
     df_lev, error_db = obtener_datos(query)
 
@@ -912,7 +912,7 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
         hubo_cambio_coord = (nuevo_x != default_x) or (nuevo_y != default_y)
         
         sql_update = """
-                      UPDATE "Usuarios"."levantamientos" 
+                      UPDATE "Medidores"."levantamientos" 
                       SET "medidorId" = :medidorId, serie = :serie, toma = :toma, 
                           domicilio = :domicilio, colonia = :colonia, latitud = :latitud, 
                           longitud = :longitud, "precisionGps" = :precisionGps, 
@@ -975,7 +975,7 @@ if st.session_state.active_tab == "⚙️ Editar" and not df_lev.empty and row_f
           if st.button("Sí, borrar", key="btn_yes_del", use_container_width=True):
             if confirm_text.strip() == "delete":
               try:
-                ejecutar_sql('DELETE FROM "Usuarios"."levantamientos" WHERE fid = :fid', {"fid": int(row_first["fid"])})
+                ejecutar_sql('DELETE FROM "Medidores"."levantamientos" WHERE fid = :fid', {"fid": int(row_first["fid"])})
                 st.session_state.registro_to_delete = None
                 st.success("Registro eliminado.")
                 t.sleep(1)
@@ -1007,7 +1007,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
   )
 
   df_dash, err_dash = obtener_datos(
-      'SELECT fid, "fechaRegistro", "ajusteManual" FROM "Usuarios"."levantamientos"'
+      'SELECT fid, "fechaRegistro", "ajusteManual" FROM "Medidores"."levantamientos"'
   )
 
   total_reg = len(df_dash) if not err_dash and not df_dash.empty else 0
@@ -1118,7 +1118,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
   df_map_3d, err_map_3d = obtener_datos("""
         SELECT fid, "medidorId", COALESCE("ajusteManual", FALSE) as "ajusteManual", 
                ST_X(geom) as lon, ST_Y(geom) as lat 
-        FROM "Usuarios"."levantamientos" 
+        FROM "Medidores"."levantamientos" 
         WHERE geom IS NOT NULL 
         ORDER BY "ajusteManual" DESC, fid ASC
         LIMIT 70000
@@ -1187,7 +1187,7 @@ if st.session_state.active_tab == "🛠️ Ajustes Manuales":
 
   query_manuales = f"""
         SELECT {COLUMNAS_LEV} 
-        FROM "Usuarios"."levantamientos" 
+        FROM "Medidores"."levantamientos" 
         WHERE "ajusteManual" = TRUE 
         ORDER BY fid
     """
@@ -1223,10 +1223,10 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
 
   query_duplicados = """
         SELECT {cols} 
-        FROM "Usuarios"."levantamientos" 
+        FROM "Medidores"."levantamientos" 
         WHERE serie IS NOT NULL AND TRIM(serie) != '' AND serie IN (
             SELECT serie 
-            FROM "Usuarios"."levantamientos" 
+            FROM "Medidores"."levantamientos" 
             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
             GROUP BY serie 
             HAVING COUNT(*) > 1
@@ -1251,15 +1251,15 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
       if st.button("🧹 Eliminar Duplicados (Conservar el menor FID)", use_container_width=True):
         try:
           sql_delete_dups = """
-                        DELETE FROM "Usuarios"."levantamientos" 
+                        DELETE FROM "Medidores"."levantamientos" 
                         WHERE fid NOT IN (
                             SELECT MIN(fid) 
-                            FROM "Usuarios"."levantamientos" 
+                            FROM "Medidores"."levantamientos" 
                             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
                             GROUP BY serie
                         ) AND serie IN (
                             SELECT serie 
-                            FROM "Usuarios"."levantamientos" 
+                            FROM "Medidores"."levantamientos" 
                             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
                             GROUP BY serie 
                             HAVING COUNT(*) > 1
