@@ -94,7 +94,7 @@ def formatear_columnas_fecha(df):
   return df_copia
 
 
-# 02 SECCION -------------------------------------------------------------------------- CONEXIÓN A BASE DE DATOS POSTGRESQL (Esquema Medidores, Tabla levantamientos) --------------------------------------------------------------------------------------
+# 02 SECCION -------------------------------------------------------------------------- CONEXIÓN A BASE DE DATOS POSTGRESQL (Esquema Medidores, Tabla Levantamiento) --------------------------------------------------------------------------------------
 
 
 def crear_nuevo_engine():
@@ -574,11 +574,13 @@ with st.sidebar:
         st.session_state.active_tab = opcion
         st.rerun()
 
-  df_sidebar_levantamientos, _ = obtener_datos(
-      'SELECT fid, "medidorId", serie, domicilio, colonia, activo FROM "Medidores"."levantamientos"'
+  df_sidebar_levantamientos, err_sidebar = obtener_datos(
+      'SELECT fid, "medidorId", serie, domicilio, colonia, activo FROM "Medidores"."Levantamiento"'
   )
 
-  if not df_sidebar_levantamientos.empty:
+  if err_sidebar:
+    st.error(f"Error resumen: {err_sidebar}")
+  elif not df_sidebar_levantamientos.empty:
     st.markdown(
         "<hr style='border: 0.5px solid rgba(0,229,255,0.2); margin: 15px 0;'>",
         unsafe_allow_html=True,
@@ -626,7 +628,7 @@ if st.session_state.active_tab == "⚙️ Editar":
     filtro_ed = f"%{busqueda_edit.strip()}%"
     query_edit = f"""
             SELECT {COLUMNAS_LEV} 
-            FROM "Medidores"."levantamientos" 
+            FROM "Medidores"."Levantamiento" 
             WHERE "medidorId" ILIKE :filtro 
                OR serie ILIKE :filtro 
                OR CAST(toma AS TEXT) ILIKE :filtro
@@ -637,7 +639,7 @@ if st.session_state.active_tab == "⚙️ Editar":
         """
     df_lev, error_db = obtener_datos(query_edit, {"filtro": filtro_ed})
   else:
-    query = f'SELECT {COLUMNAS_LEV} FROM "Medidores"."levantamientos" ORDER BY fid LIMIT 1'
+    query = f'SELECT {COLUMNAS_LEV} FROM "Medidores"."Levantamiento" ORDER BY fid LIMIT 1'
     df_lev, error_db = obtener_datos(query)
 
   col_search, col_info, col_msg = st.columns(
@@ -952,7 +954,7 @@ if (
         hubo_cambio_coord = (nuevo_x != default_x) or (nuevo_y != default_y)
 
         sql_update = """
-                      UPDATE "Medidores"."levantamientos" 
+                      UPDATE "Medidores"."Levantamiento" 
                       SET "medidorId" = :medidorId, serie = :serie, toma = :toma, 
                           domicilio = :domicilio, colonia = :colonia, latitud = :latitud, 
                           longitud = :longitud, "precisionGps" = :precisionGps, 
@@ -1075,7 +1077,7 @@ if (
             if confirm_text.strip() == "delete":
               try:
                 ejecutar_sql(
-                    'DELETE FROM "Medidores"."levantamientos" WHERE fid = :fid',
+                    'DELETE FROM "Medidores"."Levantamiento" WHERE fid = :fid',
                     {"fid": int(row_first["fid"])},
                 )
                 st.session_state.registro_to_delete = None
@@ -1113,8 +1115,11 @@ if st.session_state.active_tab == "📊 Dashboard General":
   )
 
   df_dash, err_dash = obtener_datos(
-      'SELECT fid, "fechaRegistro", "ajusteManual" FROM "Medidores"."levantamientos"'
+      'SELECT fid, "fechaRegistro", "ajusteManual" FROM "Medidores"."Levantamiento"'
   )
+
+  if err_dash:
+    st.error(f"Error al consultar levantamientos: {err_dash}")
 
   total_reg = len(df_dash) if not err_dash and not df_dash.empty else 0
   ajuste_manual_count = (
@@ -1226,7 +1231,7 @@ if st.session_state.active_tab == "📊 Dashboard General":
   df_map_3d, err_map_3d = obtener_datos("""
         SELECT fid, "medidorId", COALESCE("ajusteManual", FALSE) as "ajusteManual", 
                ST_X(geom) as lon, ST_Y(geom) as lat 
-        FROM "Medidores"."levantamientos" 
+        FROM "Medidores"."Levantamiento" 
         WHERE geom IS NOT NULL 
         ORDER BY "ajusteManual" DESC, fid ASC
         LIMIT 70000
@@ -1301,7 +1306,7 @@ if st.session_state.active_tab == "🛠️ Ajustes Manuales":
 
   query_manuales = f"""
         SELECT {COLUMNAS_LEV} 
-        FROM "Medidores"."levantamientos" 
+        FROM "Medidores"."Levantamiento" 
         WHERE "ajusteManual" = TRUE 
         ORDER BY fid
     """
@@ -1348,10 +1353,10 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
 
   query_duplicados = """
         SELECT {cols} 
-        FROM "Medidores"."levantamientos" 
+        FROM "Medidores"."Levantamiento" 
         WHERE serie IS NOT NULL AND TRIM(serie) != '' AND serie IN (
             SELECT serie 
-            FROM "Medidores"."levantamientos" 
+            FROM "Medidores"."Levantamiento" 
             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
             GROUP BY serie 
             HAVING COUNT(*) > 1
@@ -1384,15 +1389,15 @@ elif st.session_state.active_tab == "⚠️ Series Duplicadas":
       ):
         try:
           sql_delete_dups = """
-                        DELETE FROM "Medidores"."levantamientos" 
+                        DELETE FROM "Medidores"."Levantamiento" 
                         WHERE fid NOT IN (
                             SELECT MIN(fid) 
-                            FROM "Medidores"."levantamientos" 
+                            FROM "Medidores"."Levantamiento" 
                             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
                             GROUP BY serie
                         ) AND serie IN (
                             SELECT serie 
-                            FROM "Medidores"."levantamientos" 
+                            FROM "Medidores"."Levantamiento" 
                             WHERE serie IS NOT NULL AND TRIM(serie) != '' 
                             GROUP BY serie 
                             HAVING COUNT(*) > 1
